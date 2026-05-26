@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Song Sorter</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <!-- React Libraries -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- Babel for JSX transpilation -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- html2canvas for screenshots -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 transition-colors duration-200 text-gray-900 dark:text-gray-100">
+    <div id="root"></div>
+
+    <script type="text/babel">
+
+        const { useState, useEffect, useMemo, useRef, useLayoutEffect, forwardRef, useCallback } = React;
+
+        // --- HELPER FUNCTIONS & ICONS ---
+
+        const getYouTubeId = (url) => {
+          if (!url) return null;
+          const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+          const match = url.match(regExp);
+          return (match && match[2].length === 11) ? match[2] : null;
+        };
+
+        const TrophyIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mx-auto h-12 w-12 text-yellow-400"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>;
+        const UpArrowIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>;
+        const DownArrowIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>;
+        const CameraIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>;
+        const FetchTitleIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>;
+        const MouseIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg>;
+        const ArrowLeftSquareIcon = () => <svg width="24" height="24" viewBox="0 0 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke="currentColor" strokeWidth="1"/><path d="M14 8L9 12L14 16V8Z" fill="currentColor"/></svg>;
+        const ArrowRightSquareIcon = () => <svg width="24" height="24" viewBox="0 0 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke="currentColor" strokeWidth="1"/><path d="M10 16L15 12L10 8V16Z" fill="currentColor"/></svg>;
+        const ArrowUpSquareIcon = () => <svg width="24" height="24" viewBox="0 0 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke="currentColor" strokeWidth="1"/><path d="M8 14L12 9L16 14H8Z" fill="currentColor"/></svg>;
+        const ArrowDownSquareIcon = () => <svg width="24" height="24" viewBox="0 0 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke="currentColor" strokeWidth="1"/><path d="M16 10L12 15L8 10H16Z" fill="currentColor"/></svg>;
+        const SunIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>;
+        const MoonIcon = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>;
+        const KeyIcon = ({ char }) => (
+            <svg width="24" height="24" viewBox="0 0 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke="currentColor" strokeWidth="1"/>
+                <text x="50%" y="50%" textAnchor="middle" dy=".3em" fill="currentColor" fontSize="12" fontFamily="sans-serif" fontWeight="600">
+                    {char}
+                </text>
+            </svg>
+        );
+
+        // --- Glicko-2 Rating System Implementation ---
+        const Glicko2 = {
+          _tau: 0.5,
+          _g(phi) { return 1 / Math.sqrt(1 + 3 * Math.pow(phi, 2) / Math.pow(Math.PI, 2)); },
+          _E(r, r_j, g_phi_j) { return 1 / (1 + Math.exp(-g_phi_j * (r - r_j))); },
+          _f(x, delta, rd, v, a, tau) {
+              const e_x = Math.exp(x);
+              const term1 = e_x * (Math.pow(delta, 2) - Math.pow(rd, 2) - v - e_x) / (2 * Math.pow(Math.pow(rd, 2) + v + e_x, 2));
+              const term2 = (x - a) / Math.pow(tau, 2);
+              return term1 - term2;
+          },
+          update(player, opponent, score) {
+            const r = (player.rating - 1500) / 173.7178; const rd = player.rd / 173.7178;
+            const r_j = (opponent.rating - 1500) / 173.7178; const rd_j = opponent.rd / 173.7178;
+            const g_phi_j = this._g(rd_j); const E = this._E(r, r_j, g_phi_j);
+            const v = 1 / (Math.pow(g_phi_j, 2) * E * (1 - E)); const delta = v * g_phi_j * (score - E);
+            const a = Math.log(Math.pow(player.volatility, 2)); let A = a; let B;
+            if (Math.pow(delta, 2) > Math.pow(rd, 2) + v) { B = Math.log(Math.pow(delta, 2) - Math.pow(rd, 2) - v); } 
+            else { let k = 1; while (this._f(a - k * this._tau, delta, rd, v, a, this._tau) < 0) { k++; } B = a - k * this._tau; }
+            let fA = this._f(A, delta, rd, v, a, this._tau); let fB = this._f(B, delta, rd, v, a, this._tau);
+            while (Math.abs(B - A) > 1e-6) {
+              const C = A + (A - B) * fA / (fB - fA); const fC = this._f(C, delta, rd, v, a, this._tau);
+              if (fC * fB < 0) { A = B; fA = fB; } else { fA /= 2; } B = C; fB = fC;
+            }
+            const new_sigma_prime = Math.exp(A / 2);
+            const rd_star = Math.sqrt(Math.pow(rd, 2) + Math.pow(new_sigma_prime, 2));
+            const new_rd = 1 / Math.sqrt(1 / Math.pow(rd_star, 2) + 1 / v);
+            const new_r = r + new_rd * new_rd * g_phi_j * (score - E);
+            return { rating: 1500 + 173.7178 * new_r, rd: 173.7178 * new_rd, volatility: new_sigma_prime };
+          }
+        };
+
+        // --- CHILD COMPONENTS ---
+
+        const ScrollButtons = ({ onScreenshot, showScreenshotButton }) => {
+          const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+          const scrollToBottom = () => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+
+          return (
+            <div className="fixed right-4 top-1/2 -translate-y-1/2 z-50 flex flex-col gap-2">
+              <button onClick={scrollToTop} className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-full p-2 shadow-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
+                <UpArrowIcon />
+              </button>
+              {showScreenshotButton && (
+                <button onClick={onScreenshot} className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-full p-2 shadow-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
+                  <CameraIcon />
+                </button>
+              )}
+              <button onClick={scrollToBottom} className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-full p-2 shadow-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
+                <DownArrowIcon />
+              </button>
+            </div>
+          );
+        };
+
+        const SongCard = forwardRef(({ song, onWin, playersRef, isYtApiReady, handlePlayerStateChange, onPlayerReady }, ref) => {
+            const videoId = getYouTubeId(song.youtubeUrl);
+            const playerContainerId = `player-${song.id}`;
+
+            useEffect(() => {
+                if (!isYtApiReady || !song || !videoId) return;
+                
+                let player;
+                const createPlayer = () => {
+                    player = new window.YT.Player(playerContainerId, {
+                        height: '100%', width: '100%', videoId: videoId,
+                        playerVars: { 'playsinline': 1, 'controls': 1 },
+                        events: {
+                          'onReady': () => { 
+                            playersRef.current[song.id] = player; 
+                            if(onPlayerReady) onPlayerReady();
+                          },
+                          'onStateChange': (e) => handlePlayerStateChange(e, song.id)
+                        }
+                    });
+                }
+                
+                if (window.YT && window.YT.Player) { createPlayer(); }
+
+                return () => {
+                    if (player && typeof player.destroy === 'function') { player.destroy(); }
+                    delete playersRef.current[song.id];
+                };
+            }, [song.id, videoId, isYtApiReady, playersRef, handlePlayerStateChange, onPlayerReady]);
+
+            return (
+                <div ref={ref} className="w-full md:w-5/12 flex flex-col">
+                  <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 flex-grow flex flex-col space-y-4 transition-colors">
+                    <div className="aspect-video w-full bg-black rounded-md">
+                        {videoId ? (
+                            <div id={playerContainerId}></div>
+                        ) : (
+                            <div className="w-full h-full flex items-center justify-center text-white text-center p-4">
+                                <p>Invalid YouTube URL. Video cannot be played.</p>
+                            </div>
+                        )}
+                    </div>
+                    <div className="text-center flex-grow">
+                        <h3 className="text-xl font-bold dark:text-gray-100">{song.title}</h3>
+                        {(song.artist || song.producer) && (
+                            <p className="text-md text-gray-500 dark:text-gray-400 mt-1">
+                                {song.artist}{song.artist && song.producer ? ' • ' : ''}{song.producer ? `${song.producer}` : ''}
+                            </p>
+                        )}
+                    </div>
+                    <button onClick={onWin} className="w-full bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-indigo-700 z-20 relative">Choose This Song</button>
+                  </div>
+                </div>
+            );
+        });
+
+        const EditSongModal = ({ song, onSave, onCancel }) => {
+            const [title, setTitle] = useState(song.title);
+            const [artist, setArtist] = useState(song.artist || '');
+            const [producer, setProducer] = useState(song.producer || '');
+            const [youtubeUrl, setYoutubeUrl] = useState(song.youtubeUrl);
+            const videoId = useMemo(() => getYouTubeId(youtubeUrl), [youtubeUrl]);
+
+            const handleSave = () => {
+                onSave({ ...song, title, artist, producer, youtubeUrl });
+            };
+            
+            const handleFetchTitle = async () => {
+              if (!youtubeUrl) return;
+              try {
+                  const response = await fetch(`https://noembed.com/embed?url=${encodeURIComponent(youtubeUrl)}`);
+                  if (!response.ok) throw new Error('Failed to fetch title');
+                  const data = await response.json();
+                  if (data.title) setTitle(data.title);
+                  else console.error("Could not find title in the response:", data);
+              } catch (error) {
+                  console.error("Error fetching video title:", error);
+              }
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 md:p-8 w-full max-w-lg transition-colors">
+                        <h2 className="text-2xl font-bold mb-4 dark:text-gray-100">Edit Song</h2>
+                        <div className="space-y-4">
+                            <div>
+                                <label htmlFor="edit-title" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Title</label>
+                                 <div className="relative">
+                                    <input id="edit-title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full px-4 py-3 bg-gray-100 dark:bg-gray-700 border dark:border-gray-600 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 pr-12 transition-colors" />
+                                    <button type="button" onClick={handleFetchTitle} className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400" title="Fetch video title">
+                                        <FetchTitleIcon />
+                                    </button>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label htmlFor="edit-artist" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Artist</label>
+                                    <input id="edit-artist" type="text" value={artist} onChange={(e) => setArtist(e.target.value)} className="w-full px-4 py-3 bg-gray-100 dark:bg-gray-700 border dark:border-gray-600 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors" />
+                                </div>
+                                <div>
+                                    <label htmlFor="edit-producer" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Producer</label>
+                                    <input id="edit-producer" type="text" value={producer} onChange={(e) => setProducer(e.target.value)} className="w-full px-4 py-3 bg-gray-100 dark:bg-gray-700 border dark:border-gray-600 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors" />
+                                </div>
+                            </div>
+                            <div>
+                                <label htmlFor="edit-url" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">YouTube URL</label>
+                                <input id="edit-url" type="text" value={youtubeUrl} onChange={(e) => setYoutubeUrl(e.target.value)} className="w-full px-4 py-3 bg-gray-100 dark:bg-gray-700 border dark:border-gray-600 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors" />
+                            </div>
+                            {videoId && (
+                                <div className="aspect-video w-full mt-4">
+                                    <iframe width="100%" height="100%" src={`https://www.youtube.com/embed/${videoId}`} title="YouTube video player" frameBorder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="rounded-lg"></iframe>
+                                </div>
+                            )}
+                        </div>
+                        <div className="mt-6 flex justify-end gap-4">
+                            <button onClick={onCancel} className="text-sm bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors">Cancel</button>
+                            <button onClick={handleSave} className="text-sm bg-indigo-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-indigo-700">Save Changes</button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+        
+        const ConfirmModal = ({ title, message, buttons }) => {
+            const buttonStyles = {
+                danger: 'bg-red-500 hover:bg-red-600 text-white',
+                primary: 'bg-indigo-600 hover:bg-indigo-700 text-white',
+                secondary: 'bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300',
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 md:p-8 w-full max-w-lg transition-colors">
+                        <h2 className="text-2xl font-bold mb-2 dark:text-gray-100">{title}</h2>
+                        <p className="text-gray-600 dark:text-gray-400 mb-6">{message}</p>
+                        <div className="flex justify-end gap-1.5 flex-wrap">
+                            {buttons.map((button, index) => (
+                                <button 
+                                    key={index} 
+                                    onClick={button.onClick} 
+                                    className={`text-sm font-semibold py-2 px-4 rounded-lg transition-colors ${buttonStyles[button.style || 'secondary']}`}
+                                >
+                                    {button.text}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const ScreenshotModal = ({ onCapture, onCancel }) => {
+            const [chunkSize, setChunkSize] = useState('100');
+
+            return (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 md:p-8 w-full max-w-lg transition-colors">
+                        <h2 className="text-2xl font-bold mb-4 dark:text-gray-100">Screenshot Options</h2>
+                        <p className="text-gray-600 dark:text-gray-400 mb-6">Capturing the entire list at once may fail on very long lists or tall displays due to browser limitations. If it fails, capture in chunks.</p>
+                        <div className="space-y-4">
+                            <div>
+                                <label htmlFor="chunk-size" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Songs per image chunk</label>
+                                <input 
+                                    id="chunk-size" 
+                                    type="number" 
+                                    step="10"
+                                    value={chunkSize} 
+                                    onChange={(e) => setChunkSize(e.target.value)} 
+                                    className="w-full px-4 py-3 bg-gray-100 dark:bg-gray-700 border dark:border-gray-600 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
+                                />
+                            </div>
+                        </div>
+                        <div className="mt-6 flex justify-between items-center">
+                             <button onClick={() => onCapture('all')} className="text-sm bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300 font-semibold py-2 px-4 rounded-lg hover:bg-blue-200 dark:hover:bg-blue-900/80 transition-colors">
+                                All at Once
+                            </button>
+                            <div className="flex gap-4">
+                                <button onClick={onCancel} className="text-sm bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors">Cancel</button>
+                                <button onClick={() => onCapture(parseInt(chunkSize, 10))} className="text-sm bg-indigo-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-indigo-700">
+                                    Capture in Chunks
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const HotkeysCard = ({ hotkeys }) => (
+            <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-white/95 dark:bg-gray-800/95 backdrop-blur-sm rounded-xl shadow-lg p-3 z-30 transition-colors">
+                <div className="flex items-center justify-center gap-4 flex-wrap">
+                    {hotkeys.map((hotkey, index) => (
+                        <div key={index} className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+                            <div className="flex items-center gap-1">
+                                {hotkey.keys.map(key => <KeyIcon key={key} char={key} />)}
+                            </div>
+                            <span className="text-sm">{hotkey.description}</span>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        );
+
+        const AddSongsView = ({ songs, newSongUrl, setNewSongUrl, newSongTitle, setNewSongTitle, newSongArtist, setNewSongArtist, newSongProducer, setNewSongProducer, handleAddSong, videoId, removeSong, startSorting, exportShareableList, importList, importProgress, onEditSong, handleFetchTitle }) => {
+          const listFileInputRef = useRef(null);
+          const progressFileInputRef = useRef(null);
+          const [showHotkeys, setShowHotkeys] = useState(false);
+
+          const addSongsHotkeys = [
+              { keys: ['I'], description: 'Import Progress' },
+              { keys: ['L'], description: 'Import List' },
+              { keys: ['S'], description: 'Start Sorting' },
+          ];
+
+          useEffect(() => {
+              const handleKeyDown = (e) => {
+                  const key = e.key.toLowerCase();
+                  if (document.activeElement.tagName === 'INPUT') return; 
+
+                  if (key === 'i') {
+                      progressFileInputRef.current.click();
+                  } else if (key === 'l') {
+                      listFileInputRef.current.click();
+                  } else if (key === 's') {
+                      startSorting();
+                  } else if (key === 'h') {
+                      setShowHotkeys(prev => !prev);
+                  }
+              };
+              window.addEventListener('keydown', handleKeyDown);
+              return () => window.removeEventListener('keydown', handleKeyDown);
+          }, [startSorting]);
+
+          return (
+            <div className="w-full max-w-2xl mx-auto p-4">
+              {showHotkeys && <HotkeysCard hotkeys={addSongsHotkeys} />}
+              {songs.length > 4 && <ScrollButtons />}
+              <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 md:p-8 transition-colors">
+                <div className="text-center mb-6"><h1 className="text-3xl font-bold dark:text-gray-100">Song Sorter</h1><p className="text-gray-500 dark:text-gray-400 mt-2">Add songs. This app uses a Glicko-2 rating system to rank them.</p></div>
+                <form onSubmit={handleAddSong} className="space-y-4">
+                  <div>
+                    <label htmlFor="youtubeUrl" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">YouTube URL</label>
+                    <input id="youtubeUrl" type="text" value={newSongUrl} onChange={(e) => setNewSongUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." className="w-full px-4 py-3 bg-gray-100 dark:bg-gray-700 border dark:border-gray-600 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"/>
+                  </div>
+                  {videoId && (
+                      <div className="space-y-4 pt-4 border-t dark:border-gray-700">
+                        <div className="aspect-video">
+                            <iframe width="100%" height="100%" src={`https://www.youtube.com/embed/${videoId}`} title="YouTube video player" frameBorder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="rounded-lg"></iframe>
+                        </div>
+                        <div className="grid grid-cols-1 gap-4">
+                            <div className="relative">
+                                <input type="text" value={newSongTitle} onChange={(e) => setNewSongTitle(e.target.value)} placeholder="Song Title" required className="w-full px-4 py-3 bg-gray-100 dark:bg-gray-700 border dark:border-gray-600 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 pr-12 transition-colors"/>
+                                <button type="button" onClick={handleFetchTitle} className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400" title="Fetch video title">
+                                    <FetchTitleIcon />
+                                </button>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <input type="text" value={newSongArtist} onChange={(e) => setNewSongArtist(e.target.value)} placeholder="Artist (Optional)" className="w-full px-4 py-3 bg-gray-100 dark:bg-gray-700 border dark:border-gray-600 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"/>
+                                <input type="text" value={newSongProducer} onChange={(e) => setNewSongProducer(e.target.value)} placeholder="Producer (Optional)" className="w-full px-4 py-3 bg-gray-100 dark:bg-gray-700 border dark:border-gray-600 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"/>
+                            </div>
+                        </div>
+                        <button type="submit" className="w-full bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-indigo-700 flex items-center justify-center transition-colors">Add Song to List</button>
+                    </div>
+                )}
+                </form>
+              </div>
+              <div className="mt-8">
+                <div className="flex justify-between items-center mb-4">
+                    <h2 className="text-xl font-semibold dark:text-gray-100">{songs.length} Song{songs.length !== 1 && 's'} Added</h2>
+                    <div className="flex flex-wrap gap-2">
+                        <input type="file" ref={listFileInputRef} onChange={importList} accept=".txt" className="hidden" />
+                        <input type="file" ref={progressFileInputRef} onChange={importProgress} accept=".json" className="hidden" />
+                        <button onClick={() => listFileInputRef.current.click()} className="text-sm bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold py-2 px-3 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-700 transition-colors">Import List (.txt)</button>
+                        <button onClick={() => progressFileInputRef.current.click()} className="text-sm bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold py-2 px-3 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-700 transition-colors">Import Progress (.json)</button>
+                        <button onClick={exportShareableList} disabled={songs.length === 0} className="text-sm bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold py-2 px-3 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-700 transition-colors disabled:opacity-50">Export List (.txt)</button>
+                    </div>
+                </div>
+                {songs.length > 0 && (
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 space-y-3 transition-colors">
+                        {songs.map((song) => (
+                            <div key={song.id} className="flex items-center justify-between bg-gray-50 dark:bg-gray-700/50 p-3 rounded-lg gap-2 transition-colors">
+                                <div>
+                                    <p className="font-semibold dark:text-gray-100">{song.title}</p>
+                                    {(song.artist || song.producer) && (
+                                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                                            {song.artist}{song.artist && song.producer ? ' • ' : ''}{song.producer ? `Prod. ${song.producer}` : ''}
+                                        </p>
+                                    )}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <button onClick={() => onEditSong(song)} className="text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 font-semibold text-sm transition-colors">Edit</button>
+                                    <button onClick={() => removeSong(song.id)} className="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 font-semibold text-sm transition-colors">Remove</button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+              </div>
+              {songs.length >= 2 && <div className="mt-8"><button onClick={startSorting} className="w-full bg-indigo-600 text-white font-bold py-4 px-4 rounded-lg text-lg shadow-md hover:bg-indigo-700 transition-colors">Start Sorting</button></div>}
+            </div>
+          );
+        };
+
+        const SortingView = ({ comparisonPair, handleComparisonResult, playersRef, isYtApiReady, handlePlayerStateChange, handleUndo, exportProgress, setGameState, confidence, history, round }) => {
+            const [songA, songB] = comparisonPair;
+            const cardARef = useRef(null);
+            const cardBRef = useRef(null);
+            const tieButtonRef = useRef(null);
+            const hoverRegions = useRef(null);
+            const [activePlayerId, setActivePlayerId] = useState(null);
+            const [keyboardSelectedId, setKeyboardSelectedId] = useState(null);
+            const pauseTimeoutRef = useRef(null);
+            const [tutorialHovered, setTutorialHovered] = useState(false);
+            const [showHotkeys, setShowHotkeys] = useState(false);
+            const isTutorialVisible = round < 3 || tutorialHovered;
+
+            const sortingHotkeys = [
+                { keys: ['Z'], description: 'Undo' },
+                { keys: ['X'], description: 'Export Progress' },
+                { keys: ['V'], description: 'View Rankings' },
+            ];
+
+            useEffect(() => {
+                const handleKeyDown = (e) => {
+                    if (!songA || !songB) return;
+                    const key = e.key.toLowerCase();
+
+                    if (key === 'arrowleft') {
+                        if (keyboardSelectedId === songA.id) {
+                            handleComparisonResult(songA, songB);
+                            setKeyboardSelectedId(null);
+                        } else {
+                            setActivePlayerId(songA.id);
+                            setKeyboardSelectedId(songA.id);
+                        }
+                    } else if (key === 'arrowright') {
+                        if (keyboardSelectedId === songB.id) {
+                            handleComparisonResult(songB, songA);
+                            setKeyboardSelectedId(null);
+                        } else {
+                            setActivePlayerId(songB.id);
+                            setKeyboardSelectedId(songB.id);
+                        }
+                    } else if (key === 'arrowdown') {
+                        handleComparisonResult(songA, songB, true);
+                        setKeyboardSelectedId(null);
+                    } else if (key === 'arrowup') {
+                        setActivePlayerId(null);
+                        setKeyboardSelectedId(null);
+                    } else if (key === 'z') {
+                        handleUndo();
+                    } else if (key === 'x') {
+                        exportProgress();
+                    } else if (key === 'v') {
+                        setGameState('rankings');
+                    } else if (key === 'h') {
+                        setShowHotkeys(prev => !prev);
+                    }
+                };
+                window.addEventListener('keydown', handleKeyDown);
+                return () => window.removeEventListener('keydown', handleKeyDown);
+            }, [songA, songB, handleComparisonResult, keyboardSelectedId, handleUndo, exportProgress, setGameState]);
+
+            const calculateAreas = useCallback(() => {
+                if (cardARef.current && cardBRef.current && tieButtonRef.current) {
+                    const cardRectA = cardARef.current.getBoundingClientRect();
+                    const cardRectB = cardBRef.current.getBoundingClientRect();
+                    const tieRect = tieButtonRef.current.getBoundingClientRect();
+                    
+                    hoverRegions.current = {
+                        left: {
+                            x1: 0,
+                            x2: tieRect.left,
+                            y1: 0,
+                            y2: cardRectA.bottom + (cardRectA.height * 0.2),
+                        },
+                        right: {
+                            x1: tieRect.right,
+                            x2: window.innerWidth,
+                            y1: 0,
+                            y2: cardRectB.bottom + (cardRectB.height * 0.2),
+                        }
+                    };
+                }
+            }, []);
+            
+            useEffect(() => {
+                const timer = setTimeout(calculateAreas, 100);
+                window.addEventListener('resize', calculateAreas);
+
+                const handleMouseMove = (e) => {
+                    if (!hoverRegions.current) return;
+                    if (keyboardSelectedId) return; 
+
+                    const { clientX: x, clientY: y } = e;
+                    const { left, right } = hoverRegions.current;
+                    let newActivePlayerId = null;
+                    if (x >= left.x1 && x <= left.x2 && y >= left.y1 && y <= left.y2) {
+                        newActivePlayerId = songA.id;
+                    } else if (x >= right.x1 && x <= right.x2 && y >= right.y1 && y <= right.y2) {
+                        newActivePlayerId = songB.id;
+                    }
+                    setActivePlayerId(newActivePlayerId);
+                };
+
+                window.addEventListener('mousemove', handleMouseMove);
+
+                return () => {
+                    clearTimeout(timer);
+                    window.removeEventListener('resize', calculateAreas);
+                    window.removeEventListener('mousemove', handleMouseMove);
+                }
+            }, [comparisonPair, calculateAreas, songA, songB, keyboardSelectedId]);
+
+            useEffect(() => {
+                clearTimeout(pauseTimeoutRef.current);
+                if (activePlayerId) {
+                    const playerToPlay = playersRef.current[activePlayerId];
+                    const otherPlayerId = activePlayerId === songA.id ? songB.id : songA.id;
+                    const playerToPause = playersRef.current[otherPlayerId];
+                    if (playerToPlay?.playVideo) playerToPlay.playVideo();
+                    if (playerToPause?.pauseVideo) playerToPause.pauseVideo();
+                } else {
+                    pauseTimeoutRef.current = setTimeout(() => {
+                        Object.values(playersRef.current).forEach(player => player?.pauseVideo?.());
+                    }, 50);
+                }
+            }, [activePlayerId, playersRef, songA, songB]);
+
+            if (!songA || !songB) return <div className="text-center"><h2 className="text-2xl font-bold dark:text-gray-100">Loading...</h2></div>;
+            
+            return (
+              <>
+                  {showHotkeys && <HotkeysCard hotkeys={sortingHotkeys} />}
+                  <div className="w-full max-w-5xl mx-auto p-4 flex flex-col h-full justify-center">
+                      <div className="text-center mb-8">
+                        <h1 className="text-3xl font-bold dark:text-gray-100">Which song is better?</h1>
+                        <p className="text-lg text-gray-500 dark:text-gray-400 mt-2">Round {round + 1}</p>
+                      </div>
+                      <div className="flex flex-col md:flex-row items-stretch justify-around space-y-6 md:space-y-0 md:space-x-6">
+                        <SongCard 
+                          ref={cardARef} 
+                          song={songA} 
+                          onWin={() => handleComparisonResult(songA, songB)} 
+                          onPlayerReady={calculateAreas}
+                          {...{playersRef, isYtApiReady, handlePlayerStateChange}} 
+                        />
+                        <div className="text-2xl font-bold text-gray-700 dark:text-gray-300 flex flex-col items-center justify-center px-4">
+                          <button ref={tieButtonRef} onClick={() => handleComparisonResult(songA, songB, true)} className="text-base bg-gray-200 dark:bg-gray-800 text-gray-800 dark:text-gray-200 font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-700 transition-colors">Tie</button>
+                        </div>
+                        <SongCard 
+                          ref={cardBRef} 
+                          song={songB} 
+                          onWin={() => handleComparisonResult(songB, songA)} 
+                          onPlayerReady={calculateAreas}
+                          {...{playersRef, isYtApiReady, handlePlayerStateChange}}
+                        />
+                      </div>
+                      <div className="mt-12 w-full max-w-md mx-auto text-center">
+                        <div className="flex justify-between mb-1"><span className="text-base font-medium dark:text-gray-300">List Confidence</span><span className="text-sm font-medium dark:text-gray-300">{confidence}%</span></div>
+                        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5 transition-colors"><div className="bg-indigo-600 h-2.5 rounded-full" style={{ width: `${confidence}%` }}></div></div>
+                        <div className="mt-4 flex justify-center gap-4">
+                          <button onClick={handleUndo} disabled={history.length === 0} className="text-sm bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-300 font-semibold py-2 px-4 rounded-lg hover:bg-red-200 dark:hover:bg-red-900/80 disabled:opacity-50 transition-colors">Undo</button>
+                          <button onClick={exportProgress} className="text-sm bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300 font-semibold py-2 px-4 rounded-lg hover:bg-blue-200 dark:hover:bg-blue-900/80 transition-colors">Export Progress</button>
+                          <button onClick={() => setGameState('rankings')} className="text-sm bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300 font-semibold py-2 px-4 rounded-lg hover:bg-blue-200 dark:hover:bg-blue-900/80 transition-colors">View Rankings</button>
+                        </div>
+                      </div>
+                  </div>
+                  <div 
+                    className={`fixed bottom-4 left-1/2 -translate-x-1/2 text-gray-400 dark:text-gray-500 text-sm flex items-center justify-center gap-4 flex-wrap z-20 transition-opacity duration-300 ${isTutorialVisible && !showHotkeys ? 'opacity-100' : 'opacity-0'}`}
+                    onMouseEnter={() => setTutorialHovered(true)}
+                    onMouseLeave={() => setTutorialHovered(false)}
+                  >
+                      <MouseIcon />
+                      <span className="font-semibold">or</span>
+                      <div className="flex items-center gap-4 flex-wrap justify-center">
+                          <div className="flex items-center gap-1.5"><ArrowLeftSquareIcon /><span>Vote Left</span></div>
+                          <div className="flex items-center gap-1.5"><ArrowRightSquareIcon /><span>Vote Right</span></div>
+                          <div className="flex items-center gap-1.5"><ArrowDownSquareIcon /><span>Tie</span></div>
+                          <div className="flex items-center gap-1.5"><ArrowUpSquareIcon /><span>Pause</span></div>
+                          <div className="flex items-center gap-1.5"><KeyIcon char="H" /><span>Hotkeys</span></div>
+                      </div>
+                  </div>
+              </>
+            );
+        };
+
+        const RankingsView = ({ rankedSongs, setGameState, selectNextPair, songs, exportNumberedList, handleReset, exportShareableList }) => {
+            const [showHotkeys, setShowHotkeys] = useState(false);
+            const rankingsContainerRef = useRef(null);
+            const [showScreenshotModal, setShowScreenshotModal] = useState(false);
+            const [isCapturing, setIsCapturing] = useState(false);
+
+            const rankingHotkeys = [
+                { keys: ['C'], description: 'Continue Sorting' },
+                { keys: ['E'], description: 'Export Song List' },
+                { keys: ['A'], description: 'Add/Remove' },
+                { keys: ['S'], description: 'Start Over' },
+                { keys: ['R'], description: 'Export Ranked List' },
+            ];
+
+            const startScreenshotCapture = async (chunkSize) => {
+                setShowScreenshotModal(false);
+                const element = rankingsContainerRef.current;
+                if (!element) return;
+
+                setIsCapturing(true);
+
+                const originalClasses = element.className;
+                element.classList.remove('shadow-lg', 'mt-8');
+                
+                const isDarkMode = document.documentElement.classList.contains('dark');
+                const bgColor = isDarkMode ? '#1f2937' : '#ffffff'; 
+
+                if (chunkSize === 'all') {
+                    html2canvas(element, { scale: 1.5, backgroundColor: bgColor }).then(canvas => {
+                        element.className = originalClasses;
+                        const link = document.createElement('a');
+                        link.download = 'song-rankings.png';
+                        link.href = canvas.toDataURL('image/png');
+                        link.click();
+                        setIsCapturing(false);
+                    });
+                } else {
+                    const listElement = element.querySelector('ol');
+                    const songElements = Array.from(listElement.querySelectorAll('li'));
+                    for (let i = 0; i < songElements.length; i += chunkSize) {
+                        const chunk = songElements.slice(i, i + chunkSize);
+                        
+                        songElements.forEach(el => el.style.display = 'none');
+                        chunk.forEach(el => el.style.display = 'flex');
+
+                        await new Promise(resolve => setTimeout(resolve, 50));
+
+                        const canvas = await html2canvas(element, { 
+                            scale: 1.5,
+                            backgroundColor: bgColor,
+                            onclone: (doc) => {
+                                const clonedElement = doc.querySelector(`.${element.className.split(' ').join('.')}`);
+                                if(clonedElement) {
+                                    clonedElement.style.height = 'auto';
+                                }
+                            }
+                        });
+
+                        const link = document.createElement('a');
+                        link.download = `song-rankings-part-${Math.floor(i / chunkSize) + 1}.png`;
+                        link.href = canvas.toDataURL('image/png');
+                        link.click();
+                        
+                        songElements.forEach(el => el.style.display = 'flex');
+                    }
+
+                    element.className = originalClasses;
+                    setIsCapturing(false);
+                }
+            };
+
+            useEffect(() => {
+                const handleKeyDown = (e) => {
+                    const key = e.key.toLowerCase();
+                    if (key === 'c') {
+                        setGameState('sorting');
+                        selectNextPair(songs);
+                    }
+                    else if (key === 'e') {
+                        exportShareableList();
+                    }
+                    else if (key === 'a') {
+                        setGameState('adding');
+                    }
+                    else if (key === 's') {
+                        handleReset();
+                    }
+                    else if (key === 'r') {
+                        exportNumberedList();
+                    }
+                    else if (key === 'h') {
+                        setShowHotkeys(prev => !prev);
+                    }
+                };
+                window.addEventListener('keydown', handleKeyDown);
+                return () => window.removeEventListener('keydown', handleKeyDown);
+            }, [setGameState, selectNextPair, songs, exportShareableList, handleReset, exportNumberedList]);
+
+            return (
+                <div className="w-full max-w-2xl mx-auto p-4">
+                  {isCapturing && (
+                    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 md:p-8 transition-colors">
+                            <h2 className="text-2xl font-bold mb-2 dark:text-gray-100">Capturing...</h2>
+                            <p className="text-gray-600 dark:text-gray-400">Please wait while the images are being generated.</p>
+                        </div>
+                    </div>
+                  )}
+                  {showScreenshotModal && <ScreenshotModal onCapture={startScreenshotCapture} onCancel={() => setShowScreenshotModal(false)} />}
+                  
+                  {showHotkeys && <HotkeysCard hotkeys={rankingHotkeys} />}
+                  {rankedSongs.length > 4 && <ScrollButtons onScreenshot={() => setShowScreenshotModal(true)} showScreenshotButton={true} />}
+                  <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 md:p-8 text-center transition-colors">
+                    <TrophyIcon />
+                    <h1 className="text-4xl font-bold mt-4 dark:text-gray-100">Current Rankings</h1>
+                    <p className="text-gray-500 dark:text-gray-400 mt-2">The more you sort, the more accurate this list becomes.</p>
+                  </div>
+                  <div ref={rankingsContainerRef} className="mt-8 bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 transition-colors">
+                    <ol className="space-y-3">{rankedSongs.map((song, index) => {
+                      const isTopRanked = 
+                        (rankedSongs.length >= 200 && index < 50) ||
+                        (rankedSongs.length >= 100 && index < 25) ||
+                        (rankedSongs.length >= 30 && index < 10) ||
+                        index < 3;
+                      return (
+                        <li key={song.id} className="flex items-center bg-gray-50 dark:bg-gray-700/50 p-4 rounded-lg transition-colors">
+                          <span className={`text-xl font-bold ${isTopRanked ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500'} w-10`}>{index + 1}</span>
+                          <div className="flex-grow">
+                              <p className="font-semibold dark:text-gray-100">{song.title}</p>
+                              {(song.artist || song.producer) && (
+                                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                                      {song.artist}{song.artist && song.producer ? ' • ' : ''}{song.producer ? `Prod. ${song.producer}` : ''}
+                                  </p>
+                              )}
+                          </div>
+                          <div className="text-right">
+                              <p className="font-semibold dark:text-gray-100">{Math.round(song.rating)}</p>
+                              <p className="text-xs text-gray-500 dark:text-gray-400">±{Math.round(song.rd * 2)}</p>
+                          </div>
+                        </li>
+                      );
+                    })}</ol>
+                  </div>
+                  <div className="mt-8 grid grid-cols-2 gap-4">
+                    <button onClick={() => { setGameState('sorting'); selectNextPair(songs); }} className="bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-indigo-700 transition-colors">Continue Sorting</button>
+                    <button onClick={exportShareableList} className="bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-indigo-700 transition-colors">Export Song List (.txt)</button>
+                    <button onClick={() => setGameState('adding')} className="text-sm bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300 font-semibold py-2 px-4 rounded-lg hover:bg-blue-200 dark:hover:bg-blue-900/80 transition-colors">Add/Remove Songs</button>
+                    <button onClick={handleReset} className="text-sm bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300 font-semibold py-2 px-4 rounded-lg hover:bg-blue-200 dark:hover:bg-blue-900/80 transition-colors">Start Over</button>
+                  </div>
+                  <div className="mt-4 text-center">
+                    <button onClick={exportNumberedList} className="text-indigo-600 dark:text-indigo-400 hover:underline text-sm font-semibold transition-colors">Export Ranked List (.txt)</button>
+                  </div>
+                </div>
+            )
+        };
+
+
+        // --- MAIN APP COMPONENT ---
+        function App() {
+          const [songs, setSongs] = useState([]);
+          const [newSongUrl, setNewSongUrl] = useState('');
+          const [newSongTitle, setNewSongTitle] = useState('');
+          const [newSongArtist, setNewSongArtist] = useState('');
+          const [newSongProducer, setNewSongProducer] = useState('');
+          const [gameState, setGameState] = useState('adding');
+          const [comparisonPair, setComparisonPair] = useState([null, null]);
+          const [history, setHistory] = useState([]);
+          const [round, setRound] = useState(0);
+          const [isDirty, setIsDirty] = useState(false);
+          const playersRef = useRef({});
+          const [isYtApiReady, setIsYtApiReady] = useState(false);
+          const [editingSong, setEditingSong] = useState(null);
+          const [urlChangeConfirm, setUrlChangeConfirm] = useState(null);
+          const [showResetConfirm, setShowResetConfirm] = useState(false);
+          const [pendingImportList, setPendingImportList] = useState(null);
+          
+          const [darkMode, setDarkMode] = useState(() => {
+              const savedMode = localStorage.getItem('darkMode');
+              if (savedMode !== null) return JSON.parse(savedMode);
+              return window.matchMedia('(prefers-color-scheme: dark)').matches;
+          });
+
+          useEffect(() => {
+              if (darkMode) {
+                  document.documentElement.classList.add('dark');
+              } else {
+                  document.documentElement.classList.remove('dark');
+              }
+              localStorage.setItem('darkMode', JSON.stringify(darkMode));
+          }, [darkMode]);
+
+          useEffect(() => {
+            const handleBeforeUnload = (e) => {
+              if (isDirty) {
+                e.preventDefault();
+                e.returnValue = '';
+              }
+            };
+            window.addEventListener('beforeunload', handleBeforeUnload);
+            return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+          }, [isDirty]);
+
+          useEffect(() => {
+            if (window.YT && window.YT.Player) { setIsYtApiReady(true); return; }
+            const tag = document.createElement('script');
+            tag.src = "https://www.youtube.com/iframe_api";
+            const firstScriptTag = document.getElementsByTagName('script')[0];
+            if (firstScriptTag && firstScriptTag.parentNode) { firstScriptTag.parentNode.insertBefore(tag, firstScriptTag); } 
+            else { document.head.appendChild(tag); }
+            window.onYouTubeIframeAPIReady = () => { setIsYtApiReady(true); };
+          }, []);
+
+          const videoId = useMemo(() => getYouTubeId(newSongUrl), [newSongUrl]);
+          const rankedSongs = useMemo(() => [...songs].sort((a, b) => b.rating - a.rating), [songs]);
+          
+          const confidence = useMemo(() => {
+            if (songs.length < 2) return 0;
+            const totalRD = songs.reduce((sum, song) => sum + song.rd, 0); const avgRD = totalRD / songs.length;
+            const maxRD = 350; const minRD = 50;
+            const confidenceValue = 100 * (1 - (Math.max(0, avgRD - minRD)) / (maxRD - minRD));
+            return Math.max(0, Math.min(100, Math.round(confidenceValue)));
+          }, [songs]);
+
+          const handleFetchTitle = async () => {
+              if (!newSongUrl) return;
+              try {
+                  const response = await fetch(`https://noembed.com/embed?url=${encodeURIComponent(newSongUrl)}`);
+                  if (!response.ok) {
+                      throw new Error('Failed to fetch title');
+                  }
+                  const data = await response.json();
+                  if (data.title) {
+                      setNewSongTitle(data.title);
+                  } else {
+                      console.error("Could not find title in the response:", data);
+                  }
+              } catch (error) {
+                  console.error("Error fetching video title:", error);
+              }
+          };
+
+          const handleAddSong = (e) => {
+            e.preventDefault();
+            if (newSongTitle.trim() && videoId) {
+              setSongs([...songs, { 
+                  id: crypto.randomUUID(), 
+                  title: newSongTitle.trim(), 
+                  artist: newSongArtist.trim(), 
+                  producer: newSongProducer.trim(),
+                  youtubeUrl: `https://www.youtube.com/watch?v=${videoId}`, 
+                  rating: 1500, rd: 350, volatility: 0.06, comparisons: 0 
+              }]);
+              setNewSongUrl(''); setNewSongTitle(''); setNewSongArtist(''); setNewSongProducer('');
+              setHistory([]);
+            }
+          };
+          
+          const removeSong = (id) => {
+            setSongs(songs.filter(song => song.id !== id));
+            setHistory([]);
+          };
+          
+          const selectNextPair = (currentSongs) => {
+            if (currentSongs.length < 2) { 
+                setGameState('adding'); 
+                return; 
+            }
+
+            const selectRandomPair = () => {
+                let i1 = Math.floor(Math.random() * currentSongs.length);
+                let i2 = Math.floor(Math.random() * currentSongs.length);
+                while (i1 === i2) {
+                    i2 = Math.floor(Math.random() * currentSongs.length);
+                }
+                setComparisonPair([currentSongs[i1], currentSongs[i2]]);
+            };
+
+            if (Math.random() < 0.2) {
+                selectRandomPair();
+                return;
+            }
+
+            try {
+                let bestPair = [null, null]; 
+                let maxUncertainty = -1;
+                const ranks = [...currentSongs].sort((a, b) => b.rating - a.rating);
+                for (let i = 0; i < ranks.length - 1; i++) {
+                  const s1 = ranks[i]; 
+                  const s2 = ranks[i+1];
+                  const uncertainty = s1.rd + s2.rd;
+                  if (uncertainty > maxUncertainty) { 
+                    maxUncertainty = uncertainty; 
+                    bestPair = [s1, s2]; 
+                  }
+                }
+                if (bestPair[0] && bestPair[1]) {
+                    setComparisonPair(bestPair);
+                } else {
+                    selectRandomPair();
+                }
+            } catch (error) {
+                console.error("Error selecting the most volatile pair, using random pair as a failsafe:", error);
+                selectRandomPair();
+            }
+          };
+
+          const startSorting = () => {
+            if (songs.length < 2) return;
+            
+            const totalComparisons = songs.reduce((acc, song) => acc + (song.comparisons || 0), 0);
+            
+            const initSongs = songs.map(s => ({ ...s, rating: s.rating || 1500, rd: s.rd || 350, volatility: s.volatility || 0.06, comparisons: s.comparisons || 0 }));
+            setSongs(initSongs); 
+
+            if (totalComparisons > 0) {
+                const calculatedRound = Math.ceil(totalComparisons / 2);
+                setRound(calculatedRound);
+            } else {
+                setRound(0);
+                setHistory([]); 
+            }
+            
+            setIsDirty(false);
+            setGameState('sorting'); 
+            selectNextPair(initSongs);
+          };
+
+          const handleComparisonResult = (winner, loser, isTie = false) => {
+            const statsSnapshot = songs.map(({ id, rating, rd, volatility, comparisons }) => ({ id, rating, rd, volatility, comparisons }));
+            const updatedHistory = [...history, statsSnapshot].slice(-100);
+            setHistory(updatedHistory); 
+            
+            setRound(round + 1);
+            setIsDirty(true);
+            const score_winner = isTie ? 0.5 : 1.0; const score_loser = isTie ? 0.5 : 0.0;
+            const newWinnerData = Glicko2.update(winner, loser, score_winner);
+            const newLoserData = Glicko2.update(loser, winner, score_loser);
+            const updatedSongs = songs.map(song => {
+              if (song.id === winner.id) return { ...song, ...newWinnerData, comparisons: song.comparisons + 1 };
+              if (song.id === loser.id) return { ...song, ...newLoserData, comparisons: song.comparisons + 1 };
+              return song;
+            });
+            setSongs(updatedSongs); 
+            selectNextPair(updatedSongs);
+          };
+          
+          const handleUndo = () => {
+            if (history.length === 0) return;
+            const newHistory = [...history];
+            const lastStatsSnapshot = newHistory.pop();
+            
+            const restoredSongs = songs.map(currentSong => {
+                const previousStats = lastStatsSnapshot.find(s => s.id === currentSong.id);
+                return previousStats ? { ...currentSong, ...previousStats } : currentSong;
+            });
+
+            setSongs(restoredSongs); 
+            setHistory(newHistory); 
+            setRound(round - 1);
+            setIsDirty(true);
+            selectNextPair(restoredSongs);
+          };
+
+          const handlePlayerStateChange = useCallback((event, activePlayerId) => {
+            if (event.data === 1) { // 1 is YT.PlayerState.PLAYING
+                Object.keys(playersRef.current).forEach(playerId => {
+                    if (playerId !== activePlayerId && playersRef.current[playerId] && typeof playersRef.current[playerId].pauseVideo === 'function') {
+                        playersRef.current[playerId].pauseVideo();
+                    }
+                });
+            }
+          }, []);
+
+          const handleSaveEdit = (updatedSong) => {
+            const originalSong = songs.find(s => s.id === updatedSong.id);
+            if (originalSong.youtubeUrl !== updatedSong.youtubeUrl) {
+                setUrlChangeConfirm({updatedSong, originalSong});
+                setEditingSong(null);
+            } else {
+                const newSongs = songs.map(song => song.id === updatedSong.id ? updatedSong : song);
+                setSongs(newSongs);
+                setEditingSong(null);
+            }
+          };
+
+          const handleUrlChangeConfirm = (keepProgress) => {
+            const { updatedSong, originalSong } = urlChangeConfirm;
+            const newSongs = songs.map(song => {
+                if (song.id === updatedSong.id) {
+                    if (keepProgress) {
+                        return { ...originalSong, ...updatedSong };
+                    } else {
+                        setHistory([]);
+                        return { 
+                            ...updatedSong, 
+                            rating: 1500, 
+                            rd: 350, 
+                            volatility: 0.06, 
+                            comparisons: 0 
+                        };
+                    }
+                }
+                return song;
+            });
+            setSongs(newSongs);
+            setUrlChangeConfirm(null);
+          };
+
+          const exportProgress = () => { 
+            const blob = new Blob([JSON.stringify({songs, history, round}, null, 2)], { type: 'application/json' }); 
+            const url = URL.createObjectURL(blob); 
+            const a = document.createElement('a'); 
+            a.href = url; 
+            a.download = 'song-sorter-elo-progress.json'; 
+            document.body.appendChild(a); 
+            a.click(); 
+            document.body.removeChild(a); 
+            URL.revokeObjectURL(url); 
+            setIsDirty(false);
+          };
+
+          const importProgress = (event) => {
+              const file = event.target.files[0];
+              if (!file) return;
+              const reader = new FileReader();
+              reader.onload = (e) => {
+                  try {
+                      const data = JSON.parse(e.target.result);
+                      const importedSongs = data.songs;
+                      const importedHistory = data.history;
+                      let calculatedRound = 0;
+
+                      if (importedSongs && Array.isArray(importedSongs)) {
+                          setSongs(importedSongs);
+                          setHistory(importedHistory || []);
+
+                          // Fallback calculation for the round number
+                          if (typeof data.round !== 'number') {
+                              const totalComparisons = importedSongs.reduce((acc, song) => acc + (song.comparisons || 0), 0);
+                              calculatedRound = Math.ceil(totalComparisons / 2);
+                          } else {
+                              calculatedRound = data.round;
+                          }
+                          
+                          setRound(calculatedRound);
+                          setGameState('rankings');
+                          setIsDirty(false);
+                      } else {
+                          alert("Invalid progress file: 'songs' array not found.");
+                      }
+                  } catch (error) {
+                      console.error("Could not import progress file:", error);
+                      alert("Could not import progress file. See console for details.");
+                  }
+              };
+              reader.readAsText(file);
+              event.target.value = null;
+          };
+
+          const importList = (event) => { 
+              const file = event.target.files[0]; 
+              if (!file) return; 
+              const reader = new FileReader(); 
+              reader.onload = (e) => { 
+                  const content = e.target.result; 
+                  const lines = content.split('\n').filter(line => line.trim() !== ''); 
+                  const importedSongs = lines.map(line => { 
+                      const parts = line.split('|'); 
+                      if (parts.length < 3) return null; 
+                      
+                      let title, artist, producer, url;
+                      if (parts.length === 3) {
+                          // Backwards compatibility for older exports
+                          title = parts[0].trim();
+                          artist = parts[1].trim();
+                          producer = '';
+                          url = parts[2].trim();
+                      } else {
+                          // New exports include producer
+                          title = parts[0].trim();
+                          artist = parts[1].trim();
+                          producer = parts[2].trim();
+                          url = parts[3].trim();
+                      }
+                      
+                      if (!title || !url) return null; 
+                      return { id: crypto.randomUUID(), title, artist, producer, youtubeUrl: url, rating: 1500, rd: 350, volatility: 0.06, comparisons: 0 }; 
+                  }).filter(Boolean); 
+
+                  if (importedSongs.length > 0) { 
+                      if (songs.length > 0) {
+                          setPendingImportList(importedSongs);
+                      } else {
+                          setSongs(importedSongs); 
+                          setHistory([]); 
+                          setRound(0);
+                          setIsDirty(false);
+                          setGameState('adding'); 
+                      }
+                  } 
+              }; 
+              reader.readAsText(file); 
+              event.target.value = null; 
+          };
+
+          const handleMergeConfirm = (shouldMerge) => {
+              if (shouldMerge) {
+                  const existingUrls = new Set(songs.map(s => s.youtubeUrl));
+                  const newSongs = pendingImportList.filter(s => !existingUrls.has(s.youtubeUrl));
+                  setSongs([...songs, ...newSongs]);
+              } else {
+                  setSongs(pendingImportList);
+                  setHistory([]);
+                  setRound(0);
+                  setIsDirty(false);
+                  setGameState('adding');
+              }
+              setPendingImportList(null);
+          };
+          
+          const exportShareableList = () => {
+            const list = songs.map(s => `${s.title}|${s.artist || ''}|${s.producer || ''}|${s.youtubeUrl}`).join('\n');
+            const blob = new Blob([list], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'song-list.txt';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+          };
+
+          const exportNumberedList = () => { 
+            const list = rankedSongs.map((s, i) => {
+                let text = `${i + 1}. ${s.title}`;
+                if (s.artist) text += ` - ${s.artist}`;
+                if (s.producer) text += ` (Prod. ${s.producer})`;
+                text += ` (Rating: ${Math.round(s.rating)})`;
+                return text;
+            }).join('\n'); 
+            const blob = new Blob([list], { type: 'text/plain;charset=utf-8' }); 
+            const url = URL.createObjectURL(blob); 
+            const a = document.createElement('a'); 
+            a.href = url; 
+            a.download = 'ranked-song-list.txt'; 
+            document.body.appendChild(a); 
+            a.click(); 
+            document.body.removeChild(a); 
+            URL.revokeObjectURL(url); 
+          };
+
+          const handleReset = () => { 
+              setShowResetConfirm(true);
+          };
+
+          const confirmReset = () => {
+              setSongs([]); 
+              setHistory([]); 
+              setRound(0);
+              setIsDirty(false);
+              setGameState('adding'); 
+              setShowResetConfirm(false);
+          };
+          
+          const urlChangeModalButtons = [
+            { text: 'Cancel', onClick: () => setUrlChangeConfirm(null), style: 'secondary' },
+            { text: 'No', onClick: () => handleUrlChangeConfirm(false), style: 'secondary' },
+            { text: 'Yes', onClick: () => handleUrlChangeConfirm(true), style: 'primary' }
+          ];
+
+          const resetConfirmButtons = [
+            { text: 'Cancel', onClick: () => setShowResetConfirm(false), style: 'secondary' },
+            { text: 'Yes, Start Over', onClick: confirmReset, style: 'danger' }
+          ];
+
+          const mergeModalButtons = [
+              { text: 'Cancel', onClick: () => setPendingImportList(null), style: 'secondary' },
+              { text: 'Overwrite', onClick: () => handleMergeConfirm(false), style: 'danger' },
+              { text: 'Merge (Add New Only)', onClick: () => handleMergeConfirm(true), style: 'primary' }
+          ];
+
+          return (
+            <div className="w-full flex flex-col items-center justify-center p-4 font-sans min-h-screen">
+              <button
+                  onClick={() => setDarkMode(!darkMode)}
+                  className="fixed top-4 right-4 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-full p-2 shadow-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors z-50 text-gray-800 dark:text-gray-200"
+                  title="Toggle Dark Mode"
+              >
+                  {darkMode ? <SunIcon /> : <MoonIcon />}
+              </button>
+
+              {editingSong && <EditSongModal song={editingSong} onSave={handleSaveEdit} onCancel={() => setEditingSong(null)} />}
+              {urlChangeConfirm && <ConfirmModal 
+                title="Keep Progress?" 
+                message="You've changed the YouTube URL. Would you like to keep the progress for this song?" 
+                buttons={urlChangeModalButtons}
+              />}
+              {showResetConfirm && <ConfirmModal 
+                title="Start Over?" 
+                message="Are you sure you want to start over? All current songs and progress will be lost." 
+                buttons={resetConfirmButtons}
+              />}
+              {pendingImportList && <ConfirmModal
+                  title="Merge Imported List?"
+                  message={`You currently have ${songs.length} songs in your list. Would you like to overwrite your current list, or only merge in the new songs from the imported file?`}
+                  buttons={mergeModalButtons}
+              />}
+
+              {gameState === 'adding' && (
+                <AddSongsView 
+                  {...{ songs, newSongUrl, setNewSongUrl, newSongTitle, setNewSongTitle, newSongArtist, setNewSongArtist, newSongProducer, setNewSongProducer, handleAddSong, videoId, removeSong, startSorting, exportShareableList, importList, importProgress, handleFetchTitle }}
+                  onEditSong={setEditingSong}
+                />
+              )}
+              {gameState === 'sorting' && (
+                <SortingView 
+                  {...{ comparisonPair, handleComparisonResult, playersRef, isYtApiReady, handlePlayerStateChange, handleUndo, exportProgress, setGameState, confidence, history, round }}
+                />
+              )}
+              {gameState === 'rankings' && (
+                <RankingsView 
+                  {...{ rankedSongs, setGameState, selectNextPair, songs, exportNumberedList, handleReset, exportShareableList }}
+                />
+              )}
+               <a 
+                  href="https://github.com/KiyPhi/Song-Sorter" 
+                  target="_blank" 
+                  rel="noopener noreferrer" 
+                  className="fixed bottom-4 right-4 text-sm text-gray-500 hover:text-gray-800 dark:hover:text-gray-300 hover:underline z-50 transition-colors"
+              >
+                  FAQ and GitHub
+              </a>
+            </div>
+          );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+
+    </script>
+</body>
+</html>
